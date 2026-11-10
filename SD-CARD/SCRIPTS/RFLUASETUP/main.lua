@@ -1,5 +1,5 @@
 -- RF SETUP HELI 0.2.0 - reviewed UI shell for TX16S / EdgeTX
-local VERSION="0.7.129 BETA"
+local VERSION="0.7.148 SHORTCUT RETURN"
 local page="home"
 local selected=1
 local scroll=1
@@ -73,6 +73,30 @@ local function sy(v)return math.floor(v*(LCD_H or H)/H+.5)end
 local function fill(x,y,w,h,c)if lcd.drawFilledRectangle then lcd.drawFilledRectangle(sx(x),sy(y),sx(w),sy(h),col(c))end end
 local function box(x,y,w,h,c)if lcd.drawRectangle then lcd.drawRectangle(sx(x),sy(y),sx(w),sy(h),col(c))end end
 local function txt(x,y,s,c,big,inv)local f=(big and 0 or (SMLSIZE or 0))+col(c or 'text');if inv and not CUSTOM_COLOR then f=f+(INVERS or 0)end;lcd.drawText(sx(x),sy(y),tostring(s or ''),f)end
+rfHeaderTicker={}
+function rfDrawHeaderStatus(value)
+ local text=tostring(value or 'PREVIEW');local flags=SMLSIZE or 0
+ local x,y,width=sx(535),sy(18),sx(245);local now=getTime and getTime()or 0
+ local function measure(t)if lcd.sizeText then return lcd.sizeText(t,flags)end return #t*8 end
+ local ticker=rfHeaderTicker
+ if ticker.text~=text or ticker.width~=width then
+  ticker.text=text;ticker.width=width;ticker.head=1;ticker.next=now+100;ticker.visible=nil
+  ticker.last=#text
+  for i=#text,1,-1 do if measure(string.sub(text,i))<=width then ticker.last=i else break end end
+ end
+ if measure(text)<=width then lcd.drawText(x,y,text,flags+col('orange'));return end
+ if now>=ticker.next then
+  if ticker.head>=ticker.last then ticker.head=1;ticker.next=now+100
+  else ticker.head=ticker.head+1;ticker.next=now+(ticker.head==ticker.last and 120 or 18)end
+  ticker.visible=nil
+ end
+ if not ticker.visible then
+  local stop=ticker.head
+  while stop<=#text and measure(string.sub(text,ticker.head,stop))<=width do stop=stop+1 end
+  ticker.visible=string.sub(text,ticker.head,stop-1)
+ end
+ lcd.drawText(x,y,ticker.visible,flags+col('orange'))
+end
 local function add(id,x,y,w,h,action)hit[#hit+1]={id=id,x=sx(x),y=sy(y),w=sx(w),h=sy(h),action=action}end
 local function button(id,label,x,y,w,h,focus,action,accent)
  focus=focus or(page=='mixer'and mixerSelectedId==id)or(page=='servos'and servoSelectedId==id);fill(x,y,w,h,focus and 'blue' or 'panel2');box(x,y,w,h,focus and (accent or 'cyan') or 'line');if focus then fill(x,y,5,h,accent or 'cyan')end
@@ -80,11 +104,11 @@ local function button(id,label,x,y,w,h,focus,action,accent)
 end
 local function header(title,status)
  lcd.clear();fill(0,0,800,480,'bg');fill(0,0,800,56,'panel');fill(0,0,6,56,'cyan')
- txt(20,13,"ROTORFLIGHT HELI SETUP",'text',true);fill(310,10,210,36,'bg');box(310,10,210,36,rfReady and'cyan'or'line');fill(321,22,10,10,rfReady and'green'or'red');txt(338,18,rfReady and'FC LINK'or'NO LINK',rfReady and'cyan'or'muted',true);fill(414,16,1,24,'line');txt(428,18,saveMode==2 and'AUTO'or'MANUAL',saveMode==2 and'green'or'orange',true);txt(625,18,status or 'PREVIEW','orange')
+ txt(20,13,"ROTORFLIGHT HELI SETUP",'text',true);fill(310,10,210,36,'bg');box(310,10,210,36,rfReady and'cyan'or'line');fill(321,22,10,10,rfReady and'green'or'red');txt(338,18,rfReady and'FC LINK'or'NO LINK',rfReady and'cyan'or'muted',true);fill(414,16,1,24,'line');txt(428,18,saveMode==2 and'AUTO'or'MANUAL',saveMode==2 and'green'or'orange',true);rfDrawHeaderStatus(status)
  txt(20,63,title,'cyan',true);button('help','?',744,62,36,34,false,{kind='help'})
 end
 advBackTarget='full'
-local home={{'Full Setup','BETA TEST','full'},{'Easy Setup','FC ALIGNMENT','easy'},{'PROFILE FAST LINK','PID GAINS','profileGains'},{'RATES FAST LINK','RATE TABLE','rateTable'},{'Options','UNDER REPAIR','options'},{'Exit','CLOSE','exit'}}
+local home={{'Full Setup','ALL SETTINGS','full'},{'Easy Setup','FC ALIGNMENT','easy'},{'PROFILE FAST LINK','PID GAINS','profileGains'},{'RATES FAST LINK','RATE TABLE','rateTable'},{'AIRCRAFT PRESETS','BACKUP / RESTORE','aircraftPresets'},{'Options','','options'},{'Exit','CLOSE','exit'}}
 local full={
  {'Status','Live FC, attitude, battery and receiver','status'},
  {'Setup','Calibration, save, reset and reboot tools','setup'},
@@ -151,8 +175,8 @@ local function drawScreen(s)
  button('back','< Back',650,425,130,40,false,{kind='back'});footer('Values shown for layout review. Nothing is sent to the FC.')
 end
 local function drawOptions()
- header('OPTIONS','BETA TEST')
- fill(20,96,760,76,'panel');box(20,96,760,76,'red');txt(34,105,'BETA TEST NOTICE','red',true)
+ header('OPTIONS','PREFERENCES')
+ fill(20,96,760,76,'panel');box(20,96,760,76,'red');txt(34,105,'SETUP REMINDER','red',true)
  txt(34,128,'Verify settings, directions, failsafe and motor behavior before flight.','orange')
  txt(34,149,'Disconnect motor power during initial tests. Use is at your own risk.','muted')
  local opts={{'Save mode',saveMode==1 and 'MANUAL SAVE' or 'AUTO APPLY & SAVE'},{'Armed safety',armedLock and 'Block permanent save while armed' or 'Firmware rules only'},{'Verification','OFF (fast)','Optional read-back verification'},{'Help buttons','ON','Local help text'}}
@@ -487,17 +511,30 @@ function requestHomeHardware()
  statusApi.getStatus(function(_,d)homeHw.sensors=d and d.activeSensors or 0;done()end,done)
  dataflashApi.getDataflashSummary(function(_,d)d=d or{};homeHw.flashSupported=d.supported or false;homeHw.flashReady=d.ready or false;homeHw.flashTotal=d.totalSize or 0;homeHw.flashUsed=d.usedSize or 0;done()end,done)
 end
+function rfHomeLabel(x,y,text,c,width,tiny,center)
+ text=tostring(text or '');if text==''then return end
+ local flags=tiny and(TINSIZE or SMLSIZE or 0)or(SMLSIZE or 0)
+ local function measure(t)if lcd.sizeText then return lcd.sizeText(t,flags)end return #t*8 end
+ local limit=sx(width)
+ if measure(text)>limit and TINSIZE then flags=TINSIZE end
+ if measure(text)>limit then
+  while #text>0 and measure(text..'...')>limit do text=string.sub(text,1,-2)end
+  text=text..'...'
+ end
+ local left=sx(x);if center then left=left+math.floor((limit-measure(text))/2)end
+ lcd.drawText(left,sy(y),text,flags+col(c))
+end
 function drawHomeHwIcon(x,label,bit,icon)
  local active=bit32.band(homeHw.sensors or 0,bit32.lshift(1,bit))~=0;local c=active and'cyan'or'muted';local y=342;fill(x,y,54,46,active and'panel2'or'panel');box(x,y,54,46,active and'cyan'or'line');local function ln(x1,y1,x2,y2)if lcd.drawLine then lcd.drawLine(sx(x1),sy(y1),sx(x2),sy(y2),SOLID or 0,col(c))end end
  if icon=='gyro'then ln(x+17,y+15,x+26,y+7);ln(x+26,y+7,x+35,y+15);ln(x+35,y+15,x+26,y+23);ln(x+26,y+23,x+17,y+15)
  elseif icon=='accel'then ln(x+27,y+5,x+27,y+25);ln(x+17,y+20,x+37,y+20);ln(x+27,y+5,x+23,y+10);ln(x+27,y+5,x+31,y+10)
- elseif icon=='mag'then ln(x+27,y+5,x+36,y+24);ln(x+36,y+24,x+18,y+24);ln(x+18,y+24,x+27,y+5);txt(x+24,y+11,'N',c,true)
+ elseif icon=='mag'then ln(x+27,y+5,x+36,y+24);ln(x+36,y+24,x+18,y+24);ln(x+18,y+24,x+27,y+5);rfHomeLabel(x+19,y+10,'N',c,16,true,true)
  elseif icon=='baro'then box(x+23,y+5,8,18,c);fill(x+20,y+20,14,7,c)
- else box(x+22,y+9,11,11,c);ln(x+17,y+5,x+22,y+10);ln(x+33,y+19,x+38,y+24);ln(x+17,y+24,x+22,y+19);ln(x+33,y+10,x+38,y+5)end;txt(x+5,y+30,label,c,true)
+ else box(x+22,y+9,11,11,c);ln(x+17,y+5,x+22,y+10);ln(x+33,y+19,x+38,y+24);ln(x+17,y+24,x+22,y+19);ln(x+33,y+10,x+38,y+5)end;rfHomeLabel(x+4,y+30,label,c,46,true,true)
 end
 function drawHomeHardware()
  drawHomeHwIcon(20,'GYRO',5,'gyro');drawHomeHwIcon(78,'ACCEL',0,'accel');drawHomeHwIcon(136,'MAG',2,'mag');drawHomeHwIcon(194,'BARO',1,'baro');drawHomeHwIcon(252,'GPS',3,'gps')
- local x,y,w=320,342,460;fill(x,y,w,46,'panel');box(x,y,w,46,homeHw.flashSupported and'cyan'or'line');local total=homeHw.flashTotal or 0;local used=math.min(total,homeHw.flashUsed or 0);local free=math.max(0,total-used);local function mb(v)return string.format('%.1fMB',v/1048576)end;local label=homeHw.flashSupported and('DATAFLASH FREE '..mb(free)..' / '..mb(total))or'DATAFLASH NOT AVAILABLE';txt(x+12,y+6,label,homeHw.flashSupported and'cyan'or'muted',true);fill(x+12,y+29,434,7,'bg');if total>0 then fill(x+12,y+29,434*used/total,7,'orange')end;box(x+12,y+29,434,7,'line');add('homeDataflash',x,y,w,46,{kind='homeFlashHold'})
+ local x,y,w=320,342,460;fill(x,y,w,46,'panel');box(x,y,w,46,homeHw.flashSupported and'cyan'or'line');local total=math.max(0,tonumber(homeHw.flashTotal)or 0);local used=math.max(0,math.min(total,tonumber(homeHw.flashUsed)or 0));local free=math.max(0,total-used);local function mb(v)return string.format('%.1fMB',v/1048576)end;local label=homeHw.flashSupported and('DATAFLASH FREE '..mb(free)..' / '..mb(total))or'DATAFLASH NOT AVAILABLE';rfHomeLabel(x+16,y+5,label,homeHw.flashSupported and'cyan'or'muted',w-32,true,false);local barX,barY,barW=x+16,y+29,w-32;fill(barX,barY,barW,8,'bg');local amount=total>0 and math.floor((barW-2)*used/total)or 0;if amount>0 then fill(barX+1,barY+1,amount,6,'orange')end;box(barX,barY,barW,8,'line');add('homeDataflash',x,y,w,46,{kind='homeFlashHold'})
 end
 function drawHomeFlashConfirm()
  hit={};fill(90,105,620,270,'panel');box(90,105,620,270,'red');fill(90,105,620,44,'red');txt(118,118,'ERASE DATAFLASH?','text',true);txt(120,178,'All Blackbox logs stored in onboard flash will be deleted.','orange',true);txt(120,216,'This action cannot be undone. Keep the FC powered.','text');txt(120,250,homeFlashState~=''and homeFlashState or'Long press detected. Confirm erase.','muted');button('flashNo','CANCEL',175,306,190,46,true,{kind='homeFlashNo'},'cyan');button('flashYes','ERASE',435,306,190,46,false,{kind='homeFlashYes'},'red')
@@ -508,7 +545,20 @@ local function drawHome()
  fill(194,58,586,52,'panel');box(194,58,586,52,fcInfo.state=='CONNECTED'and'cyan'or'line')
  txt(208,65,'Aircraft: '..fcInfo.name,'cyan');txt(208,88,'FC: '..fcInfo.variant..' '..fcInfo.version..'   MSP: '..fcInfo.api,'muted')
  button('refresh','Refresh',650,64,116,38,false,{kind='refresh'})
- for i,a in ipairs(home)do local n=i-1;local cc=n%4;local rr=math.floor(n/4);local x=20+cc*184;local y=124+rr*96;local active=selected==i;drawRoundTile(x,y,176,80,active and'blue'or'panel',active and'cyan'or'line',active);local k=a[3]=='easy'and'setup'or(a[3]=='options'and'configuration'or(a[3]=='exit'and'failsafe'or a[3]));drawFullIcon(k,x+12,y+11,active and'cyan'or'muted');local title=a[1];if title=='PROFILE FAST LINK'then txt(x+50,y+8,'PROFILE',active and'cyan'or'text',true);txt(x+50,y+27,'FAST LINK',active and'cyan'or'text',true)elseif title=='RATES FAST LINK'then txt(x+50,y+8,'RATES',active and'cyan'or'text',true);txt(x+50,y+27,'FAST LINK',active and'cyan'or'text',true)else txt(x+50,y+15,title,active and'cyan'or'text',true)end;local sc=(a[2]=='COMING SOON'or a[2]=='BETA TEST')and'orange'or(a[2]=='UNDER REPAIR'and'red'or'muted');txt(x+50,y+54,a[2],sc,true);add('home'..i,x,y,176,80,{kind='open',index=i})end
+ for i,a in ipairs(home)do
+  local n=i-1;local x=20+n%4*184;local y=124+math.floor(n/4)*96;local active=selected==i
+  drawRoundTile(x,y,176,80,active and'blue'or'panel',active and'cyan'or'line',active)
+  local k=a[3]=='easy'and'setup'or(a[3]=='options'and'configuration'or(a[3]=='exit'and'failsafe'or a[3]))
+  drawFullIcon(k,x+12,y+11,active and'cyan'or'muted')
+  local c=active and'cyan'or'text';local title=a[1]
+  if title=='AIRCRAFT PRESETS'then rfHomeLabel(x+50,y+9,'AIRCRAFT',c,116,false,false);rfHomeLabel(x+50,y+28,'PRESETS',c,116,false,false)
+  elseif title=='PROFILE FAST LINK'then rfHomeLabel(x+50,y+9,'PROFILE',c,116,false,false);rfHomeLabel(x+50,y+28,'FAST LINK',c,116,false,false)
+  elseif title=='RATES FAST LINK'then rfHomeLabel(x+50,y+9,'RATES',c,116,false,false);rfHomeLabel(x+50,y+28,'FAST LINK',c,116,false,false)
+  else rfHomeLabel(x+50,y+17,title,c,116,false,false)end
+  local sc=a[2]=='COMING SOON'and'orange'or'muted'
+  rfHomeLabel(x+10,y+57,a[2],sc,156,true,true)
+  add('home'..i,x,y,176,80,{kind='open',index=i})
+ end
  drawHomeHardware();footer('Roller: select   ENTER: open   RTN: close')
 end
 
@@ -985,7 +1035,7 @@ function drawStatusAttitude()
  header('ATTITUDE',rfAttitudeState())
  statusCard(20,100,760,286,'3D HELICOPTER ATTITUDE','purple');drawStatusHeli(400,250,1.35)
  fill(38,142,190,76,'panel');box(38,142,190,76,'line');txt(52,158,string.format('ROLL  %+.1f deg',statusLive.roll or 0),'cyan',true);txt(52,187,string.format('PITCH %+.1f deg',statusLive.pitch or 0),'orange',true);fill(610,142,150,48,'panel');box(610,142,150,48,'line');txt(625,158,string.format('YAW %+.0f deg',statusAngleDelta(statusLive.yaw,statusYawOffset)),'green',true)
- button('resetZ','RESET Z AXIS',390,390,190,42,false,{kind='statusResetZ'},'orange');button('attBack',attitudeBackPage=='configuration'and'< CONFIG'or(attitudeBackPage=='receiver'and'< RECEIVER'or(attitudeBackPage=='easyBoardMenu'and'< CLOSE'or'< STATUS')),600,390,180,42,false,{kind='statusAttitudeBack'},'cyan');footer('RESET Z: sets the current heading to 0 deg without reversing the model.')
+ button('resetZ','RESET Z AXIS',390,390,190,42,false,{kind='statusResetZ'},'orange');button('attBack',attitudeBackPage=='configuration'and'< CONFIG'or(attitudeBackPage=='receiver'and'< RECEIVER'or(attitudeBackPage=='easy'and'< EASY SETUP'or(attitudeBackPage=='easyBoardMenu'and'< CLOSE'or'< STATUS'))),600,390,180,42,false,{kind='statusAttitudeBack'},'cyan');footer('RESET Z: sets the current heading to 0 deg without reversing the model.')
 end
 
 
@@ -1061,7 +1111,7 @@ function rxChoosePreset()openChoice('APPLY CHANNEL PRESET',rxPresets,1,function(
 function rxChooseRssi()local items={{'AUTO',0},{'ADC',1}};for i=1,11 do items[#items+1]={'AUX'..i,i+5}end;openChoice('SELECT RSSI SOURCE',items,rxRssi.channel,function(v)if v==1 then rxFeature=bit32.bor(rxFeature,bit32.lshift(1,15));rxRssi.channel=0 else rxFeature=bit32.band(rxFeature,bit32.bnot(bit32.lshift(1,15)));rxRssi.channel=v end;rxWriteFeature();rxWriteRssi();rxBuildRows()end)end
 function rxChooseSensor(slot)local items={};for i,n in ipairs(rxSensorNames)do items[i]={n,i-1}end;openChoice('SELECT TELEMETRY SENSOR '..slot,items,(rxTelem.list[slot]or 0)+1,function(v)rxTelem.list[slot]=v;rxWriteTelem();rxBuildRows()end)end
 function rxSortSensor(slot)local items={{'MOVE UP',1},{'MOVE DOWN',2},{'REMOVE',3}};openChoice('SORT TELEMETRY SENSOR',items,1,function(v)if v==1 and slot>1 then rxTelem.list[slot],rxTelem.list[slot-1]=rxTelem.list[slot-1],rxTelem.list[slot]elseif v==2 and slot<40 then rxTelem.list[slot],rxTelem.list[slot+1]=rxTelem.list[slot+1],rxTelem.list[slot]elseif v==3 then table.remove(rxTelem.list,slot);rxTelem.list[40]=0 end;rxWriteTelem();rxBuildRows()end)end
-function rxActivate(i)local r=rxRows[i];if not r or r[1]=='section'or r[1]=='livechannel'then return end;rxSel=i;if r[1]=='assignheader'then rxAssignmentOpen=not rxAssignmentOpen;rxBuildRows()elseif r[1]=='unlock'then rxWarning=r[3]elseif r[1]=='choice'then rxChooseProtocol()elseif r[1]=='toggle'then rxToggle(r[3])elseif r[1]=='number'then beginNumber('receiver',r[3],rxValue(r),r[4],r[5])elseif r[1]=='preset'then rxChoosePreset()elseif r[1]=='channel'then rxChooseChannel(r[3])elseif r[1]=='rssi'then rxChooseRssi()elseif r[1]=='group'then local gi=r[3];if rxTelemGroupOpen==gi then rxTelemGroupOpen=nil;rxState='TELEMETRY GROUP CLOSED'else rxTelemGroupOpen=gi;rxState='TELEMETRY GROUP OPEN' end;rxBuildRows()elseif r[1]=='sort'then rxSortSensor(tonumber(string.sub(r[3],5)))elseif r[1]=='mode'then rxTelemView=r[3];rxBuildRows()elseif r[1]=='preview'then rxPreviewReset();page='receiverPreview'elseif r[3]=='read'then rxRead()elseif r[3]=='save'then rxSave()elseif r[3]=='back'then page='full' end end
+function rxActivate(i)local r=rxRows[i];if not r or r[1]=='section'or r[1]=='livechannel'then return end;rxSel=i;if r[1]=='assignheader'then rxAssignmentOpen=not rxAssignmentOpen;rxBuildRows()elseif r[1]=='unlock'then rxWarning=r[3]elseif r[1]=='choice'then rxChooseProtocol()elseif r[1]=='toggle'then rxToggle(r[3])elseif r[1]=='number'then beginNumber('receiver',r[3],rxValue(r),r[4],r[5])elseif r[1]=='preset'then rxChoosePreset()elseif r[1]=='channel'then rxChooseChannel(r[3])elseif r[1]=='rssi'then rxChooseRssi()elseif r[1]=='group'then local gi=r[3];if rxTelemGroupOpen==gi then rxTelemGroupOpen=nil;rxState='TELEMETRY GROUP CLOSED'else rxTelemGroupOpen=gi;rxState='TELEMETRY GROUP OPEN' end;rxBuildRows()elseif r[1]=='sort'then rxSortSensor(tonumber(string.sub(r[3],5)))elseif r[1]=='mode'then rxTelemView=r[3];rxBuildRows()elseif r[1]=='preview'then rxPreviewBackPage='receiver';rxPreviewReset();page='receiverPreview'elseif r[3]=='read'then rxRead()elseif r[3]=='save'then rxSave()elseif r[3]=='back'then page='full' end end
 function drawRxWarning()hit={};fill(80,95,640,290,'panel');box(80,95,640,290,'red');fill(80,95,640,46,'red');txt(105,109,'WARNING: CONNECTION MAY BE LOST','text',true);txt(112,165,rxWarning=='protocol'and'Changing receiver protocol can stop all receiver input.'or'Changing telemetry can disconnect this Lua script.','orange',true);txt(112,205,'Confirm before showing and enabling these settings.','text');button('rxWarnNo','CANCEL',180,310,180,46,false,{kind='rxWarnNo'},'cyan');button('rxWarnYes','ALLOW CHANGES',420,310,200,46,false,{kind='rxWarnYes'},'red')end
 function rxJumpIndex(id)
  local fallback=1;for i,r in ipairs(rxRows)do if id==1 and r[1]=='section'and r[2]=='RECEIVER PROTOCOL'then return i elseif id==2 and r[1]=='section'and r[2]=='CHANNEL RANGE'then return i elseif id==3 and r[1]=='section'and r[2]=='TELEMETRY'then fallback=i;return i elseif id==4 and r[1]=='section'and string.sub(r[2],1,17)=='TELEMETRY SENSORS'then return i elseif id==5 and r[1]=='assignheader'then return i elseif id==6 and r[1]=='section'and r[2]=='STICK PREVIEW'then return i end end;if id==4 then return rxJumpIndex(3)end;return fallback
@@ -1105,11 +1155,16 @@ function rxPreviewUpdate()
  rxPreviewPose.rotation=rxPreviewController.update(rxPreviewControl(1),rxPreviewControl(2),rxPreviewControl(3),(getTime and getTime()or 0)/100,rxPreviewFresh())
  return rxPreviewPose
 end
+rxPreviewBackPage='receiver'
+function rfLeaveRxPreview()
+ page=rxPreviewBackPage=='easy'and'easy'or'receiver'
+ if page=='easy'then easyMenuFocus=3 end
+end
 function drawReceiverPreview()
  header('RECEIVER STICK PREVIEW',rxPreviewFresh()and'LIVE'or'RX DATA STALE')
  local rr,pp,yy,cc=rxStickPct(1),rxStickPct(2),rxStickPct(3),rxStickPct(4);local pose=rxPreviewUpdate();statusCard(20,100,760,286,'TRANSMITTER CONTROLLED HELICOPTER','green');drawStatusHeli(400,248,1.35,pose)
  local vals={{'ROLL',rr,'cyan'},{'PITCH',pp,'orange'},{'YAW',yy,'green'},{'COL',cc,'purple'}};for i,v in ipairs(vals)do local x=36+(i-1)*185;txt(x,342,v[1]..' '..string.format('%+.0f%%',v[2]),v[3],true);fill(x,365,160,10,'bg');fill(x,365,160*(v[2]+100)/200,10,v[3]);fill(x+79,360,2,20,'text');box(x,365,160,10,'line')end
- button('rxPreviewReset','RESET',400,398,180,40,false,{kind='rxPreviewReset'},'orange');button('rxPreviewBack','< RECEIVER',600,398,180,40,false,{kind='rxPreviewBack'},'cyan');footer('Hold stick: rotate / Center: hold attitude / RESET: rear view');txt(560,449,string.format('RX %dms  F %dms',math.max(0,(getTime and getTime()or 0)-statusReceiverAt)*10,rxPreviewController and rxPreviewController.frameMs or 0),'muted')
+ button('rxPreviewReset','RESET',400,398,180,40,false,{kind='rxPreviewReset'},'orange');button('rxPreviewBack',rxPreviewBackPage=='easy'and'< EASY SETUP'or'< RECEIVER',600,398,180,40,false,{kind='rxPreviewBack'},'cyan');footer('Hold stick: rotate / Center: hold attitude / RESET: rear view');txt(560,449,string.format('RX %dms  F %dms',math.max(0,(getTime and getTime()or 0)-statusReceiverAt)*10,rxPreviewController and rxPreviewController.frameMs or 0),'muted')
 end
 
 -- Failsafe: Rotorflight Configurator 2.3.0 layout, RF 4.6 / MSP 12.9
@@ -1319,13 +1374,13 @@ end
 function drawSetupConfirm()
  local c=setupConfirm;if not c then return end;local r=setupRows[c.index];hit={};fill(95,105,610,270,'panel');box(95,105,610,270,'orange');fill(95,105,610,42,'orange');txt(118,118,'CONFIRM SETUP COMMAND','text',true);txt(125,172,r[1],'cyan',true);txt(125,210,r[2],'text');txt(125,246,(r[3]=='acc')and'DISARM. Keep the FC level and motionless.'or'DISARM before continuing.','orange',true);button('setupNo','CANCEL',190,306,180,44,not c.yes,{kind='setupConfirmNo'},'cyan');button('setupYes','CONTINUE',430,306,180,44,c.yes,{kind='setupConfirmYes'},'orange')
 end
-function easyNormalize(v)v=v%360;if v>180 then v=v-360 end;return v end
-function easyPreset()
- easyDraft.yaw=easyFacing*90;easyDraft.roll=easyFlip and 180 or 0;easyDraft.pitch=0;easyDirty=true;easyState='PREVIEW / NOT SAVED'
+function easyNormalize(v)local original=v;v=v%360;if v>180 or(v==180 and original<0)then v=v-360 end;return v end
+function easyPreset(yaw)
+ easyDraft.yaw=yaw~=nil and yaw or easyDraft.yaw;easyDraft.roll=easyFlip and(easyDraft.roll<0 and -180 or 180)or 0;easyDraft.pitch=0;easyDirty=true;easyState='PREVIEW / NOT SAVED'
 end
-function easyRotate(delta)easyFacing=(easyFacing+delta)%4;easyPreset()end
+function easyRotate(delta)easyFacing=(easyFacing+delta)%4;easyPreset(easyNormalize(easyDraft.yaw+delta*90))end
 function easyFlipBoard()easyFlip=not easyFlip;easyPreset()end
-function easyCommitNumber(key,v)easyDraft[key]=easyNormalize(v);if key=='yaw'then easyFacing=math.floor(((easyDraft.yaw%360)+45)/90)%4 elseif key=='roll'then easyFlip=math.abs(easyDraft.roll)>=135 end;easyDirty=true;easyState='CUSTOM / NOT SAVED'end
+function easyCommitNumber(key,v)easyDraft[key]=math.max(-180,math.min(360,v));if key=='yaw'then easyFacing=math.floor(((easyDraft.yaw%360)+45)/90)%4 elseif key=='roll'then easyFlip=math.abs(easyDraft.roll)>=135 end;easyDirty=true;easyState='CUSTOM / NOT SAVED'end
 function easyCheckedSave(writeCommand,readCommand,payload,verified,done)
  if easySaving then return end
  easySaving=true;easyState='CHECKING DISARM...'
@@ -1388,11 +1443,36 @@ function drawEasyConfirm()
  hit={};fill(105,116,590,242,'panel');box(105,116,590,242,'orange');fill(105,116,590,42,'orange');txt(128,129,'APPLY FC ALIGNMENT & SAVE?','text',true);txt(135,185,string.format('ROLL %d   PITCH %d   YAW %d',easyDraft.roll,easyDraft.pitch,easyDraft.yaw),'cyan',true);txt(135,222,'DISARM and remove main/tail blades before continuing.','orange');button('easyNo','CANCEL',190,292,180,44,false,{kind='easyNo'},'cyan');button('easyYes','APPLY & SAVE',420,292,190,44,false,{kind='easyYes'},'orange')
 end
 rfEasyMotorReturn=false
-easySteps={'BOARD & SENSOR ALIGNMENT','RECEIVER SETUP','SERVO / SWASH SETUP','TAIL / SETUP','MOTOR + GEAR RATIO INPUT'}
+easySteps={'BOARD & SENSOR ALIGNMENT','RECEIVER SETUP','STICK HELICOPTER','SERVO / SWASH SETUP','3D HELI ATTITUDE','TAIL / SETUP','MOTOR + GEAR RATIO INPUT'}
+function rfSetupTile(id,x,y,w,ht,icon,lines,active,action,drawOnly)
+ local c=active and'cyan'or'muted'
+ drawRoundTile(x,y,w,ht,active and'blue'or'panel',active and'cyan'or'line',active)
+ local ix=x+(w-36)/2;local iy=y+(ht<110 and 4 or math.max(10,math.floor((ht-116)/2)))
+ if icon=='tail'then
+  box(ix+2,iy+13,20,8,c);fill(ix+21,iy+15,11,4,c)
+  if lcd.drawLine then lcd.drawLine(sx(ix+27),sy(iy+6),sx(ix+27),sy(iy+30),SOLID or 0,col(c));lcd.drawLine(sx(ix+17),sy(iy+18),sx(ix+35),sy(iy+18),SOLID or 0,col(c))end
+ elseif icon=='swash'then
+  if lcd.drawLine then for _,a in ipairs({{-13,9},{13,9},{0,-13}})do lcd.drawLine(sx(ix+18),sy(iy+18),sx(ix+18+a[1]),sy(iy+18+a[2]),SOLID or 0,col(c));box(ix+15+a[1],iy+15+a[2],6,6,c)end end
+ else drawFullIcon(icon,ix,iy,c)end
+ local ty=y+(ht>=150 and 78 or(ht<110 and 46 or 58))
+ for i,line in ipairs(lines)do rfHomeLabel(x+10,ty+(i-1)*20,line,active and'cyan'or'text',w-20,false,true)end
+ if not drawOnly then add(id,x,y,w,ht,action)end
+end
 function drawEasy()
  header('EASY SETUP','SELECT STEP');txt(20,94,'GUIDED HELICOPTER SETUP','cyan',true)
- for i,name in ipairs(easySteps)do local x=20;local y=122+(i-1)*54;local w=760;local focus=easyMenuFocus==i;fill(x,y,w,46,focus and'panel2'or'panel');box(x,y,w,46,focus and'cyan'or'line');fill(x,y,8,46,i==1 and'cyan'or'green');txt(x+18,y+12,tostring(i)..'. '..name,focus and'cyan'or'text',true);txt(x+w-82,y+14,'OPEN >','green');add('easyStep'..i,x,y,w,46,{kind='easyStep',index=i})end
- button('easyMenuBack','< HOME',610,400,170,36,easyMenuFocus==#easySteps+1,{kind='easyMenuBack'},'cyan');footer('Step 3: Servo / Swash setup > 3. Main Rotor / Swash Direction.')
+ local items={
+  {'configuration',{'1. BOARD & SENSOR','ALIGNMENT'}},
+  {'receiver',{'2. RECEIVER','SETUP'}},
+  {'receiver',{'3. STICK HELICOPTER','PREVIEW'}},
+  {'swash',{'4. SERVO / SWASH','SETUP'}},
+  {'gyro',{'5. 3D HELI','ATTITUDE'}},
+  {'tail',{'6. TAIL','SETUP'}},
+  {'motors',{'7. MOTOR &','GEAR RATIOS'}}}
+ for i,item in ipairs(items)do
+  local x=i==7 and 278 or(20+(i-1)%3*258);local y=120+math.floor((i-1)/3)*102
+  rfSetupTile('easyStep'..i,x,y,244,92,item[1],item[2],easyMenuFocus==i,{kind='easyStep',index=i})
+ end
+ button('easyMenuBack','< HOME',610,400,170,36,easyMenuFocus==#easySteps+1,{kind='easyMenuBack'},'cyan');footer('Step 4: Servo / Swash setup > 3. Main Rotor / Swash Direction.')
 end
 function drawEasyReceiver()
  header('EASY SETUP  2/12','RECEIVER CHECK / READ ONLY')
@@ -1413,7 +1493,11 @@ end
 function drawEasyBoardMenu()
  header('EASY SETUP  1','BOARD & SENSOR ALIGNMENT');txt(20,88,'OPEN ONE SETTING AT A TIME','cyan',true)
  local rows={{'FC MOUNTING DIRECTION','Board orientation / cable connector reference','easyOpenAlign'},{'ACCELEROMETER CALIBRATION',easyCalState,'easyOpenCal'},{'ACCELEROMETER TRIM','Fine level correction after calibration','easyOpenTrim'},{'MOVEMENT CHECK','Move the gyro and verify the live 3D helicopter','easyOpenMovement'}}
- for i,r in ipairs(rows)do local y=106+(i-1)*63;fill(40,y,720,56,easyBoardFocus==i and'panel2'or'panel');box(40,y,720,56,easyBoardFocus==i and'cyan'or'line');fill(40,y,8,56,({'cyan','orange','green','purple'})[i]);txt(62,y+9,r[1],easyBoardFocus==i and'cyan'or'text',true);txt(62,y+32,r[2],'muted');button('easyBoardOpen'..i,i==2 and'CALIBRATE'or'OPEN >',620,y+8,120,40,easyBoardFocus==i,{kind=r[3]},({'cyan','orange','green','purple'})[i])end
+ local labels={{'FC MOUNTING','DIRECTION'},{'ACCELEROMETER','CALIBRATION'},{'ACCELEROMETER','TRIM'},{'MOVEMENT','CHECK'}}
+ local icons={'configuration','sensors','mixer','gyro'}
+ for i,r in ipairs(rows)do local x=20+(i-1)%2*390;local y=112+math.floor((i-1)/2)*130
+  rfSetupTile('easyBoardOpen'..i,x,y,370,112,icons[i],labels[i],easyBoardFocus==i,{kind=r[3]})
+ end
  button('easyBoardClose','< CLOSE',610,382,170,40,easyBoardFocus==5,{kind='easyBoardClose'},'cyan');footer('Mount direction first. Calibrate level, then trim and verify movement.')
 end
 function easyTrimCommitNumber(key,v)easyTrimDraft[key]=v;easyTrimDirty=true;easyState='ACC TRIM / NOT SAVED'end
@@ -1456,6 +1540,7 @@ local function draw()
  if page=='home'then drawHome()
  elseif page=='full'then drawFullGrid()
  elseif page=='options'then drawOptions()
+
  elseif page=='easy'then drawEasy()
  elseif page=='easyBoardMenu'then drawEasyBoardMenu()
  elseif page=='easyReceiver'then drawEasyReceiver()
@@ -1489,6 +1574,7 @@ end
 local function findHit(x,y)if(getTime and getTime()or 0)<rfChoiceTouchGuard then return nil end;for i=#hit,1,-1 do local b=hit[i];if x>=b.x and x<b.x+b.w and y>=b.y and y<b.y+b.h then return b end end end
 local function findHitId(id)for i=#hit,1,-1 do if hit[i].id==id then return hit[i],i end end end
 local function activate(a)
+ if a and a.kind=='open' and page=='home' and a.index==5 then rfAircraftLaunchPending=true;return end
  if easySaving then return end
  if a and a.kind=='gearCatalog'then if rfGearCatalog then rfGearCatalog.action(a.value,a.index)end;return end
  if a and a.kind=='gearSetup'then if rfGearSetup then rfGearSetup.action(a.value,a.index)end;return end
@@ -1497,10 +1583,12 @@ local function activate(a)
  if a and a.kind=='easyGeometry'then easyGeometry.activate(a);return end
  if a and a.kind=='easyMainRotor'then easyMainRotor.activate(a);return end
  if a and a.kind=='easyTail'then easyTail.activate(a);return end
- if a and a.kind=='easyStep'and a.index==5 then rfEasyMotorReturn=true;easyMenuFocus=5;page='motors';rfMotorTab=1;rfMotorFocus=1;rfMotorScroll=1;requestMotor();return end
- if a and a.kind=='easyStep'and a.index==4 then ensureEasyTail();page='easyTail';easyMenuFocus=4;easyTail.open();return end
+ if a and a.kind=='easyStep'and a.index==7 then rfEasyMotorReturn=true;easyMenuFocus=7;page='motors';rfMotorTab=1;rfMotorFocus=1;rfMotorScroll=1;requestMotor();return end
+ if a and a.kind=='easyStep'and a.index==5 then attitudeBackPage='easy';easyMenuFocus=5;page='statusAttitude';statusLiveAt=-1000;requestStatusLive();return end
+ if a and a.kind=='easyStep'and a.index==6 then ensureEasyTail();page='easyTail';easyMenuFocus=6;easyTail.open();return end
  if a and a.kind=='easyServo'then easyServo.activate(a);return end
- if a and a.kind=='easyStep'and a.index==3 then ensureEasyServo();page='easyServo';easyMenuFocus=3;easyServo.open();return end
+ if a and a.kind=='easyStep'and a.index==3 then rxPreviewBackPage='easy';page='receiverPreview';rxPreviewReset();rxRead();statusLiveAt=-1000;requestStatusLive();return end
+ if a and a.kind=='easyStep'and a.index==4 then ensureEasyServo();page='easyServo';easyMenuFocus=4;easyServo.open();return end
  if a and a.kind=='advanced'then ensureAdvanced();advanced.activate(a);return end
  if not a then return end
  if a.kind=='easyStep'then easyMenuFocus=a.index;if a.index==1 then page='easyBoardMenu';easyBoardFocus=1;easyDirty=false;easyTrimDirty=false;easyState='READING FC...';cfgRead()elseif a.index==2 then page='easyReceiver';easyRxFocus=1;easyRxScroll=1;easyRxState='READING FC...';rxProtocolUnlocked=false;rxTelemetryUnlocked=false;statusLiveAt=-1000;rxRead();requestStatusLive()end;return end
@@ -1589,7 +1677,7 @@ local function activate(a)
  if a.kind=='fsRow'then fsActivate(a.index);return end
  if a.kind=='rxQuick'then rxJump(a.value);return end
  if a.kind=='rxPreviewReset'then rxPreviewReset();return end
- if a.kind=='rxPreviewBack'then page='receiver';return end
+ if a.kind=='rxPreviewBack'then rfLeaveRxPreview();return end
  if a.kind=='rxWarnNo'then rxWarning=nil;rxState='CHANGE CANCELLED';return end
  if a.kind=='rxWarnYes'then if rxWarning=='protocol'then rxProtocolUnlocked=true else rxTelemetryUnlocked=true end;rxWarning=nil;rxBuildRows();return end
  if a.kind=='rxScroll'then rxScroll=math.max(1,math.min(math.max(1,#rxRows-6),rxScroll+a.delta));rxSel=rxScroll;return end
@@ -1649,7 +1737,7 @@ local function activate(a)
  if a.kind=='delta'then changePid(a.value);return end
  if a.kind=='pidctl'then pidSel=a.index;if a.index==18 then savePid()elseif a.index==19 then requestPid()else selectProfile()end;return end
  if help then return end
- if a.kind=='back'then if page=='motors'and rfEasyMotorReturn then if rfMotorOverrideOn then rfSendMotorOverride(0,false)end;rfEasyMotorReturn=false;page='easy';easyMenuFocus=5 elseif page=='receiverPreview'then page='receiver' elseif page=='statusAttitude'or page=='statusInstrument'then page='status' elseif page=='mixer'then disableMixerOverrides();if mixerMenu then page='full'else mixerMenu=true end elseif page=='servos'then disableOverrides();page=rfEasyServoReturn and'easyServo'or'full';rfEasyServoReturn=false elseif page=='easyAlign'or page=='easyTrim'then page='easyBoardMenu';easyBoardFocus=1 elseif page=='easyBoardMenu'then page='easy';easyMenuFocus=1 elseif page=='full'or page=='options'or page=='easy'then page='home'else page='full'end;selected=1;scroll=1
+ if a.kind=='back'then if page=='motors'and rfEasyMotorReturn then if rfMotorOverrideOn then rfSendMotorOverride(0,false)end;rfEasyMotorReturn=false;page='easy';easyMenuFocus=7 elseif page=='receiverPreview'then rfLeaveRxPreview() elseif page=='statusAttitude'then page=attitudeBackPage or'status' elseif page=='statusInstrument'then page='status' elseif page=='mixer'then disableMixerOverrides();if mixerMenu then page='full'else mixerMenu=true end elseif page=='servos'then disableOverrides();page=rfEasyServoReturn and'easyServo'or'full';rfEasyServoReturn=false elseif page=='easyAlign'or page=='easyTrim'then page='easyBoardMenu';easyBoardFocus=1 elseif page=='easyBoardMenu'then page='easy';easyMenuFocus=1 elseif page=='full'or page=='options'or page=='easy'then page='home'else page='full'end;selected=1;scroll=1
  elseif a.kind=='open'then selected=a.index;local list=page=='home'and home or full;local target=list[selected][3];if target=='exit'then return 2 else if target=='profiles'or target=='profileGains'or target=='rateTable'then advBackTarget=page=='home'and'home'or'full'end;page=target=='profileGains'and'profiles'or(target=='rateTable'and'rates'or target);selected=1;scroll=1;if target=='configuration'then cfgSel=2;cfgScroll=1;cfgRead()elseif target=='status'then statusLiveAt=-1000;requestInfo();requestStatusLive()elseif target=='receiver'then rxSel=2;rxScroll=1;rxProtocolUnlocked=false;rxTelemetryUnlocked=false;rxWarning=nil;statusLiveAt=-1000;rxRead()elseif target=='failsafe'then fsSel=1;fsScroll=1;fsRead()elseif target=='power'then pwTab=1;pwSel=1;pwScroll=1;pwRead()elseif target=='gyro'then gyTab=1;gySel=1;gyScroll=1;gyRead()elseif target=='rates'or target=='modes'or target=='adjustments'or target=='beeper'or target=='sensors'or target=='blackbox'then ensureAdvanced();advanced.open(target)elseif target=='profiles'then ensureAdvanced();advanced.open(target)elseif target=='profileGains'then ensureAdvanced();advanced.openGain()elseif target=='rateTable'then ensureAdvanced();advanced.openRateTable()elseif target=='servos'then servoSel=1;servoEdit=false;servoTab=1;servoSelectedId='st1';requestServos()elseif target=='mixer'then mixerMenu=false;mixerNav=1;mixerScroll=1;mixerSelectedId='mxt1';mixerCursor=2;mixerTab=1;directionSel=1;directionPass={false,false,false};directionState='READING ATTITUDE...';directionAt=-1000;requestMixerConfig()elseif target=='motors'then rfEasyMotorReturn=false;rfMotorTab=1;rfMotorFocus=1;rfMotorScroll=1;requestMotor()elseif target=='governor'then govTab=1;govFocus=1;govScroll=1;govRead()end end
  elseif a.kind=='option'then selected=a.index;if selected==1 then saveMode=3-saveMode elseif selected==2 then armedLock=not armedLock end end
  return 0
@@ -1672,14 +1760,21 @@ local function back()
  if easyConfirm then easyConfirm=false;easyState='SAVE CANCELLED';return 0 end
  if easyTrimConfirm then easyTrimConfirm=false;easyState='ACC TRIM SAVE CANCELLED';return 0 end
  if easyCalConfirm then easyCalConfirm=false;easyCalState='CALIBRATION CANCELLED';return 0 end
- if page=='motors'and rfEasyMotorReturn then if rfMotorOverrideOn then rfSendMotorOverride(0,false)end;rfEasyMotorReturn=false;page='easy';easyMenuFocus=5 elseif page=='home'then return 2 elseif page=='easyAlign'or page=='easyTrim'then page='easyBoardMenu';easyBoardFocus=1 elseif page=='easyBoardMenu'then page='easy';easyMenuFocus=1 elseif page=='easyReceiver'then page='easy';easyMenuFocus=2 elseif page=='configuration3d'then page='configuration' elseif page=='statusAttitude'then page=attitudeBackPage or'status' elseif page=='statusInstrument'then page='status' elseif page=='mixer'then disableMixerOverrides();if mixerMenu then page='full'else mixerMenu=true end elseif page=='servos'then disableOverrides();page=rfEasyServoReturn and'easyServo'or'full';rfEasyServoReturn=false;servoEdit=false elseif page=='profiles'then page=advBackTarget or'full';pidEditing=false  elseif page=='easyAlign'or page=='easyTrim'then page='easyBoardMenu';easyBoardFocus=1 elseif page=='easyBoardMenu'then page='easy';easyMenuFocus=1 elseif page=='full'or page=='options'or page=='easy'then page='home'else page='full'end;selected=1;scroll=1;return 0
+ if page=='motors'and rfEasyMotorReturn then if rfMotorOverrideOn then rfSendMotorOverride(0,false)end;rfEasyMotorReturn=false;page='easy';easyMenuFocus=7 elseif page=='home'then return 2 elseif page=='easyAlign'or page=='easyTrim'then page='easyBoardMenu';easyBoardFocus=1 elseif page=='easyBoardMenu'then page='easy';easyMenuFocus=1 elseif page=='easyReceiver'then page='easy';easyMenuFocus=2 elseif page=='receiverPreview'then rfLeaveRxPreview() elseif page=='configuration3d'then page='configuration' elseif page=='statusAttitude'then page=attitudeBackPage or'status' elseif page=='statusInstrument'then page='status' elseif page=='mixer'then disableMixerOverrides();if mixerMenu then page='full'else mixerMenu=true end elseif page=='servos'then disableOverrides();page=rfEasyServoReturn and'easyServo'or'full';rfEasyServoReturn=false;servoEdit=false elseif page=='profiles'then page=advBackTarget or'full';pidEditing=false  elseif page=='easyAlign'or page=='easyTrim'then page='easyBoardMenu';easyBoardFocus=1 elseif page=='easyBoardMenu'then page='easy';easyMenuFocus=1 elseif page=='full'or page=='options'or page=='easy'then page='home'else page='full'end;selected=1;scroll=1;return 0
 end
 local function normalizeEvent(event)
  if (EVT_VIRTUAL_NEXT_REPT and event==EVT_VIRTUAL_NEXT_REPT)or(EVT_VIRTUAL_INC and event==EVT_VIRTUAL_INC)or(EVT_VIRTUAL_INC_REPT and event==EVT_VIRTUAL_INC_REPT)then return EVT_VIRTUAL_NEXT end
  if (EVT_VIRTUAL_PREV_REPT and event==EVT_VIRTUAL_PREV_REPT)or(EVT_VIRTUAL_DEC and event==EVT_VIRTUAL_DEC)or(EVT_VIRTUAL_DEC_REPT and event==EVT_VIRTUAL_DEC_REPT)then return EVT_VIRTUAL_PREV end
  return event
 end
+rfAircraftLaunchPending=false
 local function run(event,touch)
+ if rfReady and rf2.mspQueue.needsReload then return '/SCRIPTS/RFLUASETUP/main.lua' end
+ if rfAircraftLaunchPending then
+  -- Drain the previous host queue before replacing its RF2 transport.
+  if rfReady then rf2.mspQueue:processQueue();if not rf2.mspQueue:isProcessed()then return 0 end end
+  return '/SCRIPTS/RFPRESET/main.lua'
+ end
  -- FIRST and TAP belong to one gesture, even when FIRST opens another page.
  -- Consume the paired TAP before forwarding it to the new page's handlers.
  if EVT_TOUCH_FIRST and event==EVT_TOUCH_FIRST then
@@ -1787,6 +1882,8 @@ easyNexusBmps=Bitmap and Bitmap.open and{Bitmap.open('/SCRIPTS/RFLUASETUP/ASSETS
 easyNexusBackBmps=Bitmap and Bitmap.open and{Bitmap.open('/SCRIPTS/RFLUASETUP/ASSETS/NEXUSXRB0.png'),Bitmap.open('/SCRIPTS/RFLUASETUP/ASSETS/NEXUSXRB1.png'),Bitmap.open('/SCRIPTS/RFLUASETUP/ASSETS/NEXUSXRB2.png'),Bitmap.open('/SCRIPTS/RFLUASETUP/ASSETS/NEXUSXRB3.png')}or nil
 advanced=nil
 advHost={
+ ratesFastHome=function()return advBackTarget=='home'end,
+ profileFastHome=function()return advBackTarget=='home'end,
  header=header,footer=footer,button=button,fill=fill,box=box,txt=txt,hit=function(id,x,y,w,h,a)add(id,x,y,w,h,a)end,line=function(x1,y1,x2,y2,c)if lcd.drawLine then lcd.drawLine(sx(x1),sy(y1),sx(x2),sy(y2),SOLID or 0,col(c))end end,
  choice=function(title,items,sel,cb)openChoice(title,items,sel,cb)end,
  number=function(key,value,min,max,scale)local shown=scale and value/scale or value;numEdit={kind='advanced',index=key,text=scale and string.format('%.1f',shown)or tostring(shown),original=shown,min=scale and min/scale or min,max=scale and max/scale or max,error=nil,mode=activationSource=='roller'and'dial'or'direct',scale=scale,decimals=scale and 1 or nil};activationSource='touch';numFocus=1 end,numberDial=function(key,value,min,max,scale)local shown=scale and value/scale or value;numEdit={kind='advanced',index=key,text=scale and string.format('%.1f',shown)or tostring(shown),original=shown,min=scale and min/scale or min,max=scale and max/scale or max,error=nil,mode='dial',scale=scale,decimals=scale and 1 or nil};numFocus=1 end,
@@ -1809,7 +1906,7 @@ rfEasyServoReturn=false
 function ensureEasyServo()
  if easyServo then return end
  easyServo=assert(loadScript('/SCRIPTS/RFLUASETUP/PAGESX/centerTrim.lua'))()({
-  fastGraphics=rfAttachFastGraphics,header=header,footer=footer,fill=fill,box=box,txt=txt,button=button,line=function(x1,y1,x2,y2,c)if lcd.drawLine then lcd.drawLine(sx(x1),sy(y1),sx(x2),sy(y2),SOLID or 0,col(c))end end,
+  menuTile=rfSetupTile,fastGraphics=rfAttachFastGraphics,header=header,footer=footer,fill=fill,box=box,txt=txt,button=button,line=function(x1,y1,x2,y2,c)if lcd.drawLine then lcd.drawLine(sx(x1),sy(y1),sx(x2),sy(y2),SOLID or 0,col(c))end end,
   clearHits=function()hit={}end,
   coords=function(x,y)return x*800/(LCD_W or W),y*480/(LCD_H or H)end,
   ready=function()return rfReady end,servos=function()return servoApi end,mixer=function()return mixerApi end,
@@ -1824,21 +1921,21 @@ function ensureEasyServo()
    beginNumber('easyServo',key,value,min,max)
    if string.sub(key,1,3)=='in:'or string.sub(key,1,4)=='cfg:'or key=='angle'then numEdit.decimals=1;numEdit.text=string.format('%.1f',value)end
   end,
-  back=function()page='easy';easyMenuFocus=3 end
+  back=function()page='easy';easyMenuFocus=4 end
  })
 end
 easyTail=nil
 function ensureEasyTail()
  if easyTail then return end
  easyTail=assert(loadScript('/SCRIPTS/RFLUASETUP/PAGESX/easyTail.lua'))()({
-  fastGraphics=rfAttachFastGraphics,header=header,footer=footer,fill=fill,box=box,txt=txt,button=button,
+  menuTile=rfSetupTile,fastGraphics=rfAttachFastGraphics,header=header,footer=footer,fill=fill,box=box,txt=txt,button=button,
   line=function(x1,y1,x2,y2,c)if lcd.drawLine then lcd.drawLine(sx(x1),sy(y1),sx(x2),sy(y2),SOLID or 0,col(c))end end,
   hit=add,clearHits=function()hit={}end,
   coords=function(x,y)return x*800/(LCD_W or W),y*480/(LCD_H or H)end,
   ready=function()return rfReady end,mixer=function()return mixerApi end,servos=function()return servoApi end,
   choice=openChoice,
   number=function(key,value,min,max,decimal)beginNumber('easyTail',key,value,min,max);if decimal then numEdit.decimals=1;numEdit.text=string.format('%.1f',value)end end,
-  back=function()page='easy';easyMenuFocus=4 end
+  back=function()page='easy';easyMenuFocus=6 end
  })
 end
 easyMainRotor=nil
@@ -1889,6 +1986,7 @@ function rfGearOpenCatalog()
  end
  rfGearCatalog.open()
 end
+
 
 return {run=run}
 

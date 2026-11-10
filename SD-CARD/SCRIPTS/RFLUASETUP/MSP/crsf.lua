@@ -14,7 +14,7 @@ local function mspSend(payload)
 end
 
 local function mspPoll()
-    while true do
+    for frame=1,8 do
         local cmd, data = crossfireTelemetryPop()
         local CRSF_FRAMETYPE_MSP_RESP = 0x7B      -- reply with 60 byte chunked binary
         if cmd == CRSF_FRAMETYPE_MSP_RESP and data[1] == CRSF_ADDRESS_RADIO_TRANSMITTER and data[2] == CRSF_ADDRESS_BETAFLIGHT then

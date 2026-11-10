@@ -402,11 +402,18 @@ return function(h)
  function M.draw()
   controls={};h.header(page=='menu'and'SERVO / SWASH SETUP'or(page=='defaults'and'SWASH SERVO DEFAULT SETUP'or'SERVO REVERSE SETUP / SERVO CENTER PULSE TRIM'),busy and'WAIT...'or'')
   if page=='menu'then
-   btn('1. SWASH SERVO DEFAULT SETUP',20,112,760,70,'defaults')
-   btn('',20,204,552,94,'enter');h.txt(36,225,'2. SERVO REVERSE SETUP /','text',true);h.txt(36,256,'SERVO CENTER PULSE TRIM','text',true)
-   btn('',590,204,190,94,'custom');h.txt(608,225,'CUSTOM FINE','cyan',true);h.txt(608,256,'SERVO SETUP','cyan',true)
-   btn('3. MAIN ROTOR / SWASH DIRECTION',20,318,760,48,'mainrotor')
-   btn('4. MAIN ROTOR GEOMETRY',20,380,760,48,'geometry')
+   local items={
+    {'servos',{'1. SWASH SERVO','DEFAULT SETUP'},'defaults'},
+    {'modes',{'2. SERVO REVERSE','& CENTER TRIM'},'enter'},
+    {'servos',{'CUSTOM FINE','SERVO SETUP'},'custom'},
+    {'swash',{'3. MAIN ROTOR','SWASH DIRECTION'},'mainrotor'},
+    {'mixer',{'4. MAIN ROTOR','GEOMETRY'},'geometry'}}
+   for i,item in ipairs(items)do
+    local x=i<=3 and(20+(i-1)*258)or(149+(i-4)*258);local y=i<=3 and 120 or 252
+    if h.menuTile then
+     btn('',x,y,244,116,item[3]);h.menuTile('ctTile'..i,x,y,244,116,item[1],item[2],not edit and focus==#controls,nil,true)
+    else btn(table.concat(item[2],' '),x,y,244,116,item[3])end
+   end
    if notice then h.txt(20,94,notice,'orange')end
    h.footer(notice and'Check FC power and saved values before reconnecting.'or'RTN: previous menu');return
   end

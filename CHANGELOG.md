@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.148 BETA
+
+Seven Easy Setup entries, preview shortcuts and entry-aware Profile/Rates/preview returns. See RELEASE-0.7.148.md.
+
+
 ## 0.7.34 BETA
 
 - English-only interface based on the 0.7.29 baseline.

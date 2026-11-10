@@ -42,7 +42,21 @@ local function popFirstElement(tbl)
     return firstElement
 end
 
+function MspQueueController:updateLink()
+ if rf2.runningInSimulator or type(getRSSI)~='function' then return not self.linkOffline end
+ local ok,rssi=pcall(getRSSI)
+ if not ok or type(rssi)~='number' then return not self.linkOffline end
+ if rssi<=0 then
+  if not self.linkOffline then self:clear() end
+  self.linkOffline=true
+ elseif self.linkOffline then
+  self.linkOffline=false;self.needsReload=true
+ end
+ return not self.linkOffline and not self.needsReload
+end
+
 function MspQueueController:processQueue()
+    if not self:updateLink() then return end
     if self:isProcessed() then
         return
     end
@@ -165,6 +179,8 @@ local function deepCopy(original)
 end
 
 function MspQueueController:add(message, copy)
+    -- Never replay commands accumulated while the receiver was powered off.
+    if not self:updateLink() then return self end
     if copy then message = deepCopy(message) end
     --rf2.print("Queueing command "..message.command.." at position "..#self.messageQueue + 1)
     self.messageQueue[#self.messageQueue + 1] =  message

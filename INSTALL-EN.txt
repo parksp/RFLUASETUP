@@ -1,11 +1,6 @@
-RFLUASETUP 0.7.129 BETA Installation
+RFLUASETUP 0.7.148 BETA
 
-Download the current release ZIP. Back up your previous script. Copy all contents of SD-CARD to the transmitter SD card, including PAGESX/fastGraphics.lua and attitudeHeli.lua. Verify 0.7.129 BETA in the footer.
+Copy the complete SCRIPTS folder inside SD-CARD to your transmitter SD card. Back up existing files first. Verify 0.7.148 BETA.
+기존 파일을 백업하고 SD-CARD 안 SCRIPTS 전체를 조종기 SD 카드에 복사하세요. 하단 0.7.148 BETA를 확인하세요.
 
-Improvements: solid 3D model, faster graphics, straight rear view after RESET Z, dedicated attitude/receiver reads and optimized Easy Setup drawings. Receiver targets 100ms channel reads and 1s analog/RSSI reads; actual rates depend on the link.
-
-Easy Setup is nearing completion and has received further updates. Users already familiar with Rotorflight should be able to get close to their intended helicopter setup through the current Easy Setup workflow.
-
-See RELEASE-0.7.129.md, INSTALL-0.7.129.txt and docs/AUDIT-0.7.129.md for detail. Prior separate Full Setup audit findings remain unresolved.
-
-0.7.129: Correct S2-left/S3-right front/rear diagrams and front-layout aileron center trim. Includes Preview freeze recovery. Copy the entire SCRIPTS folder; do not replace main.lua alone. Existing saved servo values are not swapped automatically.
+See RELEASE-0.7.148.md for current changes and validation limits.

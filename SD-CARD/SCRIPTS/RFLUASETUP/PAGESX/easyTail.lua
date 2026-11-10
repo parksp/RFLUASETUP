@@ -4,10 +4,17 @@ return function(h)
  local M={};local view='menu';local focus=1;local controls={};local cfg,inputs,servos={},{},{}
  local draft={};local selected=3;local ready,busy,over,drag=false,false,false,false
  local editing=nil;local increments={1,10,.1};local incrementIndex=1;local held=nil;local heldAt=0;local heldOpened=false
- local liveBusy=false;local undo={};local liveLast={};local livePending={};local applyLive
+ local liveFailed=false;local liveBusy=false;local undo={};local liveLast={};local livePending={};local applyLive
  local state='READING FC...';local epoch=0;local started=0;local target=0;local pending=nil;local modal=nil
+ local function testDraftReady()
+  if not ready or liveFailed then return false end
+  for k in pairs(draft)do
+   if k~='trim'and k~='cal'and k~='cw'and k~='ccw'then return false end
+  end
+  return true
+ end
  local function round(v)return v>=0 and math.floor(v+.5)or math.ceil(v-.5)end
- local function fail(s)busy=false;liveBusy=false;livePending={};pending=nil;drag=false;state=s or'FC ERROR / REOPEN'end
+ local function fail(s)liveFailed=true;busy=false;liveBusy=false;livePending={};pending=nil;drag=false;state=s or'FC ERROR / REOPEN'end
  local function q(cmd,payload,ok)
   local token=epoch;started=getTime();rf2.mspQueue:add({command=cmd,payload=payload,maxAttempts=1,replyTimeout=4,
    processReply=function(_,b)if token==epoch then if ok then ok(b)end end end,
@@ -30,7 +37,7 @@ return function(h)
   end,nil,nil,function()if token==epoch then fail('MIXER READ FAILED')end end)
  end
  local function loadFC()busy=true;read(function(c,t,s)cfg=c;inputs=t;servos=s;draft={};ready=true;busy=false;state='FC VALUES / OVERRIDE OFF'end)end
- function M.open()epoch=epoch+1;view='menu';focus=1;modal=nil;draft={};ready=false;busy=true;over=false;target=0;pending=nil;editing=nil;held=nil;heldOpened=false;incrementIndex=1
+ function M.open()liveFailed=false;liveBusy=false;undo={};liveLast={};livePending={};epoch=epoch+1;view='menu';focus=1;modal=nil;draft={};ready=false;busy=true;over=false;target=0;pending=nil;editing=nil;held=nil;heldOpened=false;incrementIndex=1
   if not h.ready()then fail('NO FC LINK');return end;release(loadFC)
  end
  local function mode()return draft.tail_rotor_mode or(cfg.tail_rotor_mode and cfg.tail_rotor_mode.value)or 0 end
@@ -92,7 +99,7 @@ return function(h)
      for k,v in pairs(want)do local actual=k=='trim'and g.tail_center_trim.value or k=='cal'and gi[3].rate or k=='cw'and gi[3].min or gi[3].max
       if actual~=v then fail('LIVE VERIFY FAILED / CHECK FC');return end
      end
-     cfg=g;inputs=gi;servos=gs;liveBusy=false
+     cfg=g;inputs=gi;servos=gs;liveFailed=false;liveBusy=false
      if restoring then undo={};liveLast={};livePending={};draft={};state='RESTORED / NOT SAVED';if onDone then onDone()end
      else state='LIVE / NOT SAVED';if next(livePending)then applyLive(false)end end
     end)
@@ -112,7 +119,7 @@ return function(h)
   local queue=rf2.mspQueue.messageQueue
   if queue then for n=#queue,1,-1 do local m=queue[n];if m.tailTarget then m.payload=p;return end end end
   rf2.mspQueue:add({command=191,payload=p,tailTarget=true,maxAttempts=1,replyTimeout=4,
-   processReply=function()if token==epoch and over and not busy and not liveBusy then state='OVERRIDE ON / TARGET ONLY'end end,
+   processReply=function()if token==epoch and over and not busy and not liveBusy then state=next(undo)and'LIVE / NOT SAVED / OVERRIDE ON'or'OVERRIDE ON / TARGET ONLY'end end,
    errorHandler=function()if token==epoch and over and not busy then drag=false;state='OVERRIDE REQUEST FAILED / MSP 191'end end})
  end
  local function save()
@@ -169,9 +176,9 @@ return function(h)
   if busy or modal or not ready then return end
   if k=='view'then if next(draft)or liveBusy then state='SAVE OR BACK TO DISCARD';return end;view=a.value;focus=1;return end
   if k=='save'then if next(draft)then modal='save'else state='NO CHANGES'end;return end
-  if k=='override'then if over then release()elseif next(draft)then state='APPLY DRAFT BEFORE TEST'else busy=true;disarm(function()override(0,function()over=true;busy=false;target=0;state='OVERRIDE ON / TARGET ONLY'end)end)end;return end
-  if k=='preset'then if over and not next(draft)then sendTarget(a.value)end;return end
-  if k=='step'then if over and not next(draft)then sendTarget(math.max(mode()==0 and -60 or -125,math.min(mode()==0 and 60 or 125,target+a.value)))end;return end
+  if k=='override'then if over then release()elseif not testDraftReady()then state=liveFailed and'CHECK FC / REOPEN BEFORE TEST'or'APPLY DRAFT BEFORE TEST'else busy=true;disarm(function()override(0,function()over=true;busy=false;target=0;state='OVERRIDE ON / TARGET ONLY'end)end)end;return end
+  if k=='preset'then if over and testDraftReady()then sendTarget(a.value)end;return end
+  if k=='step'then if over and testDraftReady()then sendTarget(math.max(mode()==0 and -60 or -125,math.min(mode()==0 and 60 or 125,target+a.value)))end;return end
   if (k=='mode'or k=='direction')and(next(undo)or liveBusy)then state='SAVE OR RESTORE LIVE VALUES FIRST';return end
   if k=='mode'then h.choice('TAIL ROTOR TYPE',{{'VARIABLE PITCH',0},{'MOTORIZED',1},{'BIDIRECTIONAL',2}},mode()+1,function(v)draft.cw=nil;draft.ccw=nil;M.commit('tail_rotor_mode',v)end);return end
   if k=='direction'then M.commit('direction',-val('direction'));return end
@@ -206,7 +213,13 @@ return function(h)
  end
  function M.draw()
   controls={};h.header('TAIL / SETUP',state)
-  if view=='menu'then btn('taildefault','1. TAIL SERVO DEFAULT SETUP',30,130,740,64,action('view','defaults'));btn('tailsettings','2. TAIL ROTOR SETTINGS',30,212,740,64,action('view','settings'))
+  if view=='menu'then
+   btn('taildefault','',30,145,360,170,action('view','defaults'))
+   btn('tailsettings','',410,145,360,170,action('view','settings'))
+   if h.menuTile then
+    h.menuTile('tailTile1',30,145,360,170,'servos',{'1. TAIL SERVO','DEFAULT SETUP'},focus==1,nil,true)
+    h.menuTile('tailTile2',410,145,360,170,'tail',{'2. TAIL ROTOR','SETTINGS'},focus==2,nil,true)
+   else h.txt(45,218,'1. TAIL SERVO DEFAULT SETUP','text');h.txt(425,218,'2. TAIL ROTOR SETTINGS','text')end
   elseif view=='defaults'then
    if mode()~=0 then h.txt(35,150,'MOTORIZED TAIL / NO VARIABLE-PITCH SERVO','orange')else
     btn('tailservo','TAIL SERVO '..(selected+1),30,105,260,36,action('servo'));btn('tailreverse',bit32.band(val('flags'),1)==0 and'NORMAL'or'REVERSED',420,105,250,36,action('reverse'))
@@ -247,7 +260,7 @@ return function(h)
    -- Release events may contain reset coordinates; retain the last pressed/dragged target.
    if drag and e==EVT_TOUCH_BREAK then drag=false;return 0 end
    local tap=EVT_TOUCH_TAP and e==EVT_TOUCH_TAP
-   if (e==EVT_TOUCH_FIRST or tap)and x>=240 and x<=720 and y>=378 and y<=422 and over and not busy and not next(draft)then drag=not tap;local limit=mode()==0 and 60 or 125;sendTarget(math.max(-limit,math.min(limit,((x-250)/460*2-1)*limit)));return 0 end
+   if (e==EVT_TOUCH_FIRST or tap)and x>=240 and x<=720 and y>=378 and y<=422 and over and not busy and testDraftReady()then drag=not tap;local limit=mode()==0 and 60 or 125;sendTarget(math.max(-limit,math.min(limit,((x-250)/460*2-1)*limit)));return 0 end
    if drag and e==EVT_TOUCH_SLIDE then local limit=mode()==0 and 60 or 125;sendTarget(math.max(-limit,math.min(limit,((x-250)/460*2-1)*limit)));return 0 end
   end
   if editing and not modal and not busy then
@@ -260,6 +273,7 @@ return function(h)
   if e==EVT_VIRTUAL_NEXT then focus=focus%math.max(1,#controls)+1;return 0 elseif e==EVT_VIRTUAL_PREV then focus=(focus-2)%math.max(1,#controls)+1;return 0 elseif e==EVT_VIRTUAL_ENTER then if controls[focus]then local a=controls[focus];a.roller=true;M.activate(a);a.roller=nil end;return 0 end;return e
  end
  function M.tick()
+  if pending~=nil and over and not busy and not liveBusy and not modal and testDraftReady()then sendTarget(pending)end
   if held and not heldOpened and getTime()-heldAt>=70 and not busy then editing=held;heldOpened=true;h.number(held.value,val(held.value),held.lo,held.hi,held.decimal)end
   if (busy or liveBusy)and getTime()-started>1600 then epoch=epoch+1;rf2.mspQueue:clear();fail('FC TIMEOUT / CHECK UNSAVED FC VALUES');ready=false;release(function()busy=false;state='TIMEOUT / OVERRIDE OFF / CHECK FC'end)end
  end

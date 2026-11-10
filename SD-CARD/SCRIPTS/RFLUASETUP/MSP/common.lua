@@ -159,7 +159,7 @@ local function mspClearRxTxBufs()
     mspTxIdx = 1; mspTxCRC = 0
     mspRxBuf = {}; mspRxSize = 0; mspRxCRC = 0; mspRxReq = 0
     mspStarted = false; mspLastReq = 0; mspRxError = false
-    while mspPoll() do end
+    for i=1,8 do if not mspPoll() then break end end
 end
 
 return mspSendRequest, mspProcessTxQ, mspPollReply, mspClearRxTxBufs
