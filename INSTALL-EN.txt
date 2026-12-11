@@ -1,6 +1,6 @@
-RFLUASETUP 0.7.148 BETA
+RFLUASETUP 0.7.151 BETA
 
-Copy the complete SCRIPTS folder inside SD-CARD to your transmitter SD card. Back up existing files first. Verify 0.7.148 BETA.
-기존 파일을 백업하고 SD-CARD 안 SCRIPTS 전체를 조종기 SD 카드에 복사하세요. 하단 0.7.148 BETA를 확인하세요.
+Copy the complete SCRIPTS folder inside SD-CARD to your transmitter SD card. Back up existing files and your FC settings first; do not mix script versions. Verify that the footer shows 0.7.151 RPM QUICK READ.
+Disarm the FC, disconnect motor power and remove blades before testing. Keep the profile switch unchanged during READ FC and SAVE, and compare settings against the PC Configurator before flight.
 
-See RELEASE-0.7.148.md for current changes and validation limits.
+See RELEASE-0.7.151.md for changes, compatibility and validation limits.

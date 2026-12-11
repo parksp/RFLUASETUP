@@ -1,26 +1,27 @@
 # RFLUASETUP
 
-> **2026-11-10: Latest release / 최신 버전: 0.7.148 BETA.** Seven Easy Setup entries and context-aware shortcut returns / Easy Setup 7개 메뉴 및 바로가기 복귀 수정.
+> **2026-12-12: Latest release / 최신 버전: 0.7.151 BETA.** RPM Setup with six profiles, quick reading and shared adjustable step / 6개 프로파일 RPM SETUP, 빠른 읽기 및 공통 조절 단위 추가.
 >
-> [Download 0.7.148 BETA](release/RFLUASETUP-0.7.148-SHORTCUT-RETURN.zip) · [변경 내용 / Notes](RELEASE-0.7.148.md) · [전체 저장 경로 감사 / Audit](docs/SAVE-PATH-AUDIT-2026-10-25.md)
+> [Download 0.7.151 BETA](https://github.com/parksp/RFLUASETUP/releases/download/v0.7.151-beta/RFLUASETUP-0.7.151-RPM-QUICK-READ.zip) · [변경 내용 / Notes](RELEASE-0.7.151.md) · [전체 저장 경로 감사 / Audit](docs/SAVE-PATH-AUDIT-2026-10-25.md)
 >
-> **Updated / 업데이트: 2026-11-10 (KST)**
+> **Updated / 업데이트: 2026-12-12 (KST)**
 
 
 [English](#english) · [한국어](#한국어)
 
 ## English
 
-### 0.7.148 update
+### 0.7.151 update
 
-- Seven Easy Setup entries with Stick Preview and 3D Attitude shortcuts. Home Profile/Rates links return Home; Full Setup links preserve their parent menus.
-- Latest changes passed simulated navigation checks; transmitter validation remains pending.
+- New Home RPM SETUP shortcut for Governor Full Headspeed in PID profiles 1–6, three profiles per page. NEXT loads the remaining profiles on demand; cached values and edits are retained.
+- Wide touch/roller gauges, direct numeric keypad, live active-profile highlight, shared STEP (1/5/10/50/100 RPM), and RANGE (3000/4000/5000/6000/7000 RPM, with automatic expansion for higher configured values). SAVE commits changed headspeeds on both pages; other Governor parameters are preserved.
+- Simulated read/write and navigation checks passed; the author confirmed the updated transmitter interface. Full flight and compatibility validation remain incomplete.
 
 RFLUASETUP is an EdgeTX transmitter Lua interface developed from the menus and configuration workflow of Rotorflight Configurator 2.3.0. The goal is to make as much of the Configurator as practical available directly from the transmitter.
 
-Current version: **0.7.148 BETA — updated November 10, 2026 (KST)**. Improved solid 3D helicopter model, faster graphics, dedicated attitude/receiver updates and optimized Easy Setup drawings. Earlier center-save verification and catalogue data are retained. **Nine separate Full Setup audit findings remain unresolved; validation is incomplete.**
+Current version: **0.7.151 BETA — updated December 12, 2026 (KST)**. Adds the RPM SETUP shortcut while retaining earlier 3D helicopter graphics, Easy Setup, center-save verification and catalogue data. **Nine separate Full Setup audit findings remain unresolved; validation is incomplete.**
 
-[Download 0.7.148 BETA](https://github.com/parksp/RFLUASETUP/releases/download/v0.7.148-beta/RFLUASETUP-0.7.148-SHORTCUT-RETURN.zip) · [Bilingual release notes](RELEASE-0.7.148.md)
+[Download 0.7.151 BETA](https://github.com/parksp/RFLUASETUP/releases/download/v0.7.151-beta/RFLUASETUP-0.7.151-RPM-QUICK-READ.zip) · [Bilingual release notes](RELEASE-0.7.151.md)
 
 ### 3D model and speed improvements
 
@@ -66,7 +67,7 @@ Development is primarily based on NEXUS XR, using RadioMaster TX16S MK3/MK2 with
 
 Validation across other transmitters, display sizes, FCs, receivers, telemetry protocols and firmware versions remains incomplete. FCs beyond the confirmed NEXUS XR and FlyDragon V2.2 include partially checked models such as Matek. Back up the FC with `dump` or `diff` before installation and close the PC Configurator connection while using the transmitter Lua tool.
 
-See [English installation](INSTALL-EN.txt) and [current bilingual release notes](RELEASE-0.7.148.md). The [0.6.33 English user manual](docs/RFLUASETUP-0.6.33-English-User-Manual.docx) and photographs specifically labeled 0.6.33 describe the older release and may not match current Easy Setup screens. The Easy Setup photos labeled 0.6.91 show an earlier release.
+See [English installation](INSTALL-EN.txt) and [current bilingual release notes](RELEASE-0.7.151.md). The [0.6.33 English user manual](docs/RFLUASETUP-0.6.33-English-User-Manual.docx) and photographs specifically labeled 0.6.33 describe the older release and may not match current Easy Setup screens. The Easy Setup photos labeled 0.6.91 show an earlier release.
 
 ## Main Areas
 
@@ -75,6 +76,7 @@ See [English installation](INSTALL-EN.txt) and [current bilingual release notes]
 - Receiver, telemetry sensors, Failsafe and Power
 - Motors, RPM gear ratio and motor override
 - Governor and bypass curve
+- RPM SETUP — Full Headspeed shortcut for profiles 1–6
 - Servos and Mixer
 - Gyro, Rates and PID Profiles
 - Modes and Adjustments
@@ -96,10 +98,11 @@ Released under the GNU General Public License v3.0. See [LICENSE](LICENSE).
 
 ## 한국어
 
-### 0.7.148 업데이트
+### 0.7.151 업데이트
 
-- Easy Setup 7개 메뉴와 Stick Preview·3D Attitude 바로가기를 추가했습니다. 홈 Profile/Rates 바로가기는 홈으로, Full Setup 진입은 해당 상위 메뉴로 복귀합니다.
-- 최신 변경은 모의 탐색 검사 통과, 실제 조종기 확인은 필요합니다.
+- 메인 화면에 RPM SETUP을 추가했습니다. Governor Full Headspeed를 PROFILE 1~6별로 편집하며, 한 화면에 3개씩 표시합니다. NEXT에서 나머지 3개를 읽고 기존 조회값과 편집값을 유지합니다.
+- 가로 게이지, 롤러, 숫자 키패드, 활성 프로파일 녹색 표시, STEP 1/5/10/50/100 RPM, RANGE 3000/4000/5000/6000/7000 RPM 및 높은 값에 맞춘 자동 범위 확장 기능을 제공합니다.
+- SAVE를 눌렀을 때만 변경된 Full Headspeed를 저장합니다. 다른 Governor 설정은 유지합니다. 모의 FC 검사를 통과했고 작성자가 조종기 화면을 확인했으나, 전체 비행 검증은 아직 진행하지 않았습니다.
 
 
 ### 모터: 기체별 기어비 및 제조사별 모터 폴수
@@ -112,9 +115,9 @@ Released under the GNU General Public License v3.0. See [LICENSE](LICENSE).
 
 RFLUASETUP은 Rotorflight Configurator 2.3.0의 메뉴 구성과 설정 방식을 분석하여 EdgeTX 조종기용 Lua 인터페이스로 구현한 프로젝트입니다. 가능한 한 많은 Configurator 기능을 PC 없이 조종기에서 확인하고 설정할 수 있도록 만드는 것이 목표입니다.
 
-현재 버전은 **0.7.148 BETA — 2026년 11월 10일(KST) 업데이트**입니다. 3D 헬기 모델과 화면 속도를 개선하고, 자세·Receiver 전용 조회와 Easy Setup 그림 최적화를 적용했습니다. 기존 센터 저장 검증과 카탈로그 자료는 유지합니다. **Full Setup의 별도 감사 문제 9개는 미해결이며 전체 검증은 완료되지 않았습니다.**
+현재 버전은 **0.7.151 BETA — 2026년 12월 12일(KST) 업데이트**입니다. RPM SETUP 바로가기를 추가했으며 기존 3D 헬기 모델, Easy Setup, 센터 저장 검증과 카탈로그 자료는 유지합니다. **Full Setup의 별도 감사 문제 9개는 미해결이며 전체 검증은 완료되지 않았습니다.**
 
-[0.7.148 BETA 다운로드 / Download](https://github.com/parksp/RFLUASETUP/raw/refs/heads/main/release/RFLUASETUP-0.7.148-SHORTCUT-RETURN.zip) · [한글·영문 변경 안내 / Bilingual release notes](RELEASE-0.7.148.md)
+[0.7.151 BETA 다운로드 / Download](https://github.com/parksp/RFLUASETUP/releases/download/v0.7.151-beta/RFLUASETUP-0.7.151-RPM-QUICK-READ.zip) · [한글·영문 변경 안내 / Bilingual release notes](RELEASE-0.7.151.md)
 
 ### Easy Setup 진행 상황
 
@@ -145,7 +148,7 @@ User-provided photographs of 0.6.91 BETA running on a transmitter. Easy Setup re
 
 ### 이전 화면 / Earlier screens — 0.6.33 BETA
 
-아래 사진은 **이전 0.6.33 BETA**를 RadioMaster TX16S MK3에서 실행한 실제 화면입니다. 현재 0.7.148의 Easy Setup 화면과는 다를 수 있습니다.
+아래 사진은 **이전 0.6.33 BETA**를 RadioMaster TX16S MK3에서 실행한 실제 화면입니다. 현재 0.7.151의 Easy Setup 화면과는 다를 수 있습니다.
 
 | 메인 화면 / Main screen | 3D 헬리콥터 자세 / 3D Helicopter Attitude |
 |---|---|
@@ -193,6 +196,6 @@ NEXUS XR을 우선 기준으로 개발했으며, **NEXUS XR과 FlyDragon V2.2는
 3. 최종 경로가 `/SCRIPTS/RFLUASETUP/main.lua`인지 확인합니다.
 4. 기존 버전이 있다면 폴더 전체를 교체합니다. 서로 다른 버전의 파일을 섞지 마십시오.
 5. EdgeTX를 재시작하고 시스템 또는 TOOLS 페이지에서 RFLUASETUP을 실행합니다.
-6. 상단의 `FC LINK`와 하단의 `0.7.148 BETA`를 확인합니다.
+6. 상단의 `FC LINK`와 하단의 `0.7.151 RPM QUICK READ`를 확인합니다.
 
-자세한 내용은 [한국어 설치 안내](설치방법.txt)와 [최신 한글·영문 변경 안내](RELEASE-0.7.148.md)를 참고하십시오. [0.6.33 한국어 사용자 매뉴얼](docs/RFLUASETUP-0.6.33-한국어-사용자-매뉴얼.docx)은 이전 버전 참고용입니다.
+자세한 내용은 [한국어 설치 안내](설치방법.txt)와 [최신 한글·영문 변경 안내](RELEASE-0.7.151.md)를 참고하십시오. [0.6.33 한국어 사용자 매뉴얼](docs/RFLUASETUP-0.6.33-한국어-사용자-매뉴얼.docx)은 이전 버전 참고용입니다.

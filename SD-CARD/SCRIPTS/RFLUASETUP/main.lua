@@ -1,5 +1,5 @@
 -- RF SETUP HELI 0.2.0 - reviewed UI shell for TX16S / EdgeTX
-local VERSION="0.7.148 SHORTCUT RETURN"
+local VERSION="0.7.151 RPM QUICK READ"
 local page="home"
 local selected=1
 local scroll=1
@@ -108,7 +108,7 @@ local function header(title,status)
  txt(20,63,title,'cyan',true);button('help','?',744,62,36,34,false,{kind='help'})
 end
 advBackTarget='full'
-local home={{'Full Setup','ALL SETTINGS','full'},{'Easy Setup','FC ALIGNMENT','easy'},{'PROFILE FAST LINK','PID GAINS','profileGains'},{'RATES FAST LINK','RATE TABLE','rateTable'},{'AIRCRAFT PRESETS','BACKUP / RESTORE','aircraftPresets'},{'Options','','options'},{'Exit','CLOSE','exit'}}
+local home={{'Full Setup','ALL SETTINGS','full'},{'Easy Setup','FC ALIGNMENT','easy'},{'PROFILE FAST LINK','PID GAINS','profileGains'},{'RATES FAST LINK','RATE TABLE','rateTable'},{'RPM SETUP','FULL HEADSPEED','rpmSetup'},{'AIRCRAFT PRESETS','BACKUP / RESTORE','aircraftPresets'},{'Options','','options'},{'Exit','CLOSE','exit'}}
 local full={
  {'Status','Live FC, attitude, battery and receiver','status'},
  {'Setup','Calibration, save, reset and reboot tools','setup'},
@@ -185,7 +185,7 @@ local function drawOptions()
 end
 local function drawHelp()
  fill(55,88,690,300,'panel');box(55,88,690,300,'cyan');txt(78,108,'HELP','cyan',true)
- local lines={'This build checks the complete menu layout on TX16S MK3.','Touch and roller navigation are enabled.','Displayed values are examples for screen review.','No value is read from or written to the flight controller.','After this UI passes, live FC pages will be connected in order,','starting with Profiles / PID.'}
+ local lines=page=='rpmSetup'and{'FULL HEADSPEED: profiles 1-6. NEXT / PREV loads each page.','Disarm FC and leave the switch unchanged during READ / SAVE.','Green = active profile; orange = gauge editing.','Tap STEP: 1 / 5 / 10 / 50 / 100 RPM, shared by all gauges.','Touch number: keypad. RANGE only changes gauge scale.','SAVE writes changed headspeeds. Verify FC before flight.'}or{'This build checks the complete menu layout on TX16S MK3.','Touch and roller navigation are enabled.','Displayed values are examples for screen review.','No value is read from or written to the flight controller.','After this UI passes, live FC pages will be connected in order,','starting with Profiles / PID.'}
  for i,v in ipairs(lines)do txt(78,153+(i-1)*32,v,i==4 and 'orange' or 'text')end
  button('closehelp','Close',570,329,145,42,true,{kind='help'})
 end
@@ -625,6 +625,7 @@ local function commitNumber()
  elseif numEdit.kind=='power'then pwCommit(numEdit.index,v)
  elseif numEdit.kind=='gyro'then gyCommit(numEdit.index,v)
  elseif numEdit.kind=='advanced'then if advanced then advanced.commit(numEdit.index,v)end
+ elseif numEdit.kind=='rpmSetup'then rfRpmSetup.commit(numEdit.index,v)
   elseif numEdit.kind=='govField'then govConfig[numEdit.index].value=v;govDirty=true;govState='LIVE / NOT SAVED';govApi.write(govConfig)
  else local si=math.floor((numEdit.index-1)/8);local fi=(numEdit.index-1)%8+1;servoData[si][servoFields[fi]].value=v;servoState='CHANGED / NOT SAVED'end
  local auto=saveMode==2;local kind=numEdit.kind;numEdit=nil;if auto then if kind=='pid'then savePid()elseif kind=='servo'then saveServos()elseif kind=='mixconfig'or kind=='mixinput'then saveAllMixer(kind=='mixconfig')elseif kind=='govField'then govSave()end end
@@ -1538,6 +1539,7 @@ end
 local function draw()
  hit={}
  if page=='home'then drawHome()
+ elseif page=='rpmSetup'then rfRpmSetup.draw()
  elseif page=='full'then drawFullGrid()
  elseif page=='options'then drawOptions()
 
@@ -1574,7 +1576,14 @@ end
 local function findHit(x,y)if(getTime and getTime()or 0)<rfChoiceTouchGuard then return nil end;for i=#hit,1,-1 do local b=hit[i];if x>=b.x and x<b.x+b.w and y>=b.y and y<b.y+b.h then return b end end end
 local function findHitId(id)for i=#hit,1,-1 do if hit[i].id==id then return hit[i],i end end end
 local function activate(a)
- if a and a.kind=='open' and page=='home' and a.index==5 then rfAircraftLaunchPending=true;return end
+ if a and a.kind=='open' and page=='home' then
+  if home[a.index][3]=='aircraftPresets'then rfAircraftLaunchPending=true;return end
+  if home[a.index][3]=='rpmSetup'then
+   if not rfRpmSetup then rfRpmSetup=assert(loadScript('/SCRIPTS/RFLUASETUP/PAGESX/rpmSetup.lua'))()({header=header,footer=footer,button=button,fill=fill,box=box,txt=txt,large=function(x,y,s,c,w,h)if not rfRpmFont then rfRpmFont=DBLSIZE or 0;rfRpmFontHeight=sy(32);if lcd.sizeText then for _,f in ipairs({XXLSIZE or false,XLSIZE or false,DBLSIZE or false,MIDSIZE or false,0})do if f then local tw,th=lcd.sizeText('88888',f);if tw<=sx(w or 157)and th<=sy(h or 50)then rfRpmFont=f;rfRpmFontHeight=th;break end end end end end;lcd.drawText(sx(x),sy(y)+math.max(0,math.floor((sy(h or 50)-rfRpmFontHeight)/2)),s,rfRpmFont+col(c))end,hit=add,number=function(i,v,lo,hi)beginNumber('rpmSetup',i,v,lo,hi)end,choice=function(title,items,sel,cb)openChoice(title,items,sel,cb)end,ready=function()return rfReady end,back=function()page='home';selected=5;scroll=1 end})end
+   page='rpmSetup';selected=1;rfRpmSetup.open();return
+  end
+ end
+ if a and a.kind=='rpmSetup'then rfRpmSetup.activate(a);return end
  if easySaving then return end
  if a and a.kind=='gearCatalog'then if rfGearCatalog then rfGearCatalog.action(a.value,a.index)end;return end
  if a and a.kind=='gearSetup'then if rfGearSetup then rfGearSetup.action(a.value,a.index)end;return end
@@ -1744,6 +1753,7 @@ local function activate(a)
 end
 local function maxItems()if page=='configuration'then return #cfgRows elseif page=='configuration3d'then return #cfg3dRows elseif page=='setup'then return 8 elseif page=='servos'then return 32 elseif page=='profiles'then return 20 elseif page=='easyAlign'then return 8 elseif page=='easyTrim'then return 4 elseif page=='easyBoardMenu'then return 5 elseif page=='easyReceiver'then return 4 elseif page=='easy'then return #easySteps elseif page=='home'then return #home elseif page=='full'then return #full elseif page=='options'then return 4 else return 0 end end
 local function back()
+ if page=='rpmSetup'and not help then rfRpmSetup.back();return 0 end
  if easySaving then return 0 end
  if page=='easyGeometry'and not help then easyGeometry.back();return 0 end
  if page=='easyTail'and not help then easyTail.back();return 0 end
@@ -1811,6 +1821,7 @@ local function run(event,touch)
  if page=='servos'and servoTab==3 and not help and not numEdit and not centerConfirm and overrideDrag==nil and not(type(touch)=='table'and((EVT_TOUCH_FIRST and event==EVT_TOUCH_FIRST)or(EVT_TOUCH_SLIDE and event==EVT_TOUCH_SLIDE)))then local now=getTime and getTime()or 0;if now-servoOutputAt>=20 and rf2.mspQueue:isProcessed()then servoOutputAt=now;requestServoOutput()end end
  if page=='mixer'and mixerTab==2 and not help then local now=getTime and getTime()or 0;if now-directionAt>=20 and rf2.mspQueue:isProcessed()then directionAt=now;requestDirectionAttitude()end end
  local n=maxItems()
+ if page=='rpmSetup'then rfRpmSetup.tick(event);if not numEdit and not choiceSelect and not help then activationSource='roller';event=rfRpmSetup.event(event,fastRepeat);activationSource='touch';local t=type(touch)=='table'and touch or{};if rfRpmSetup.touch(event,t.x and t.x*W/(LCD_W or W),t.y and t.y*H/(LCD_H or H))then event=0;touch=nil end end end
  if choiceSelect then if event==EVT_VIRTUAL_EXIT then choiceSelect=nil;event=0 elseif event==EVT_VIRTUAL_NEXT then choiceSelect.selected=choiceSelect.selected%#choiceSelect.items+1;event=0 elseif event==EVT_VIRTUAL_PREV then choiceSelect.selected=(choiceSelect.selected-2)%#choiceSelect.items+1;event=0 elseif event==EVT_VIRTUAL_ENTER then chooseChoice();event=0 end end
  if swashSelect~=nil then if event==EVT_VIRTUAL_EXIT then swashSelect=nil;event=0 elseif event==EVT_VIRTUAL_NEXT then swashSelect=(swashSelect+1)%7;event=0 elseif event==EVT_VIRTUAL_PREV then swashSelect=(swashSelect+6)%7;event=0 elseif event==EVT_VIRTUAL_ENTER then chooseSwash(swashSelect);event=0 end end
  if easyCalConfirm then if event==EVT_VIRTUAL_EXIT then easyCalConfirm=false;easyCalState='CALIBRATION CANCELLED';event=0 elseif event==EVT_VIRTUAL_NEXT or event==EVT_VIRTUAL_PREV then event=0 elseif event==EVT_VIRTUAL_ENTER then easyCalStart();event=0 end end

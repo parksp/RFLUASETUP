@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.151 BETA
+
+New RPM SETUP shortcut: six PID profiles, on-demand page reading, shared STEP and RANGE, wide gauges, active profile highlight and deferred Full Headspeed save. See RELEASE-0.7.151.md.
+
 ## 0.7.148 BETA
 
 Seven Easy Setup entries, preview shortcuts and entry-aware Profile/Rates/preview returns. See RELEASE-0.7.148.md.
